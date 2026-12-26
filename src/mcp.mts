@@ -5,6 +5,7 @@ import path from 'node:path';
 import dotenv from 'dotenv'
 import { handlePull, jsonToTSV } from './tally.mjs';
 import { cacheTable, executeSQL } from './database.mjs';
+import { utility } from './utility.mjs';
 
 // Load .env from the project folder, not the launch folder (Claude Desktop starts servers from its own working dir).
 // Settings already given by the launcher (e.g. "env" in the Claude desktop config) win over .env, so a stray
@@ -267,6 +268,100 @@ export async function registerMcpServer(): Promise<McpServer> {
           content: [{ type: 'text', text: JSON.stringify({ tableID: tableId }) }]
         };
       }
+    }
+  );
+
+  mcpServer.registerTool(
+    'godown-stock',
+    {
+      title: 'Godown Stock',
+      description: `fetches closing stock of every stock item godown wise (location wise), for one or more godowns as on one or more dates (e.g. month ends), with fields godown, as_on_date, name, parent, closing_quantity, closing_value. returns output cached in DuckDB in-memory table (specified in tableID property) having one row per godown, date and item, including items with zero stock. synonyms (name=stock item / parent=stock group). negative closing_quantity = negative stock. Use query-database tool to run SQL queries against that table for further analysis`,
+      inputSchema: {
+        targetCompany: z.string().optional().describe('optional company name. leave it blank or skip this to choose for default company. validate it using list-master tool with collection as company if specified'),
+        godownNames: z.array(z.string()).min(1).describe('list of godown names, validate it using list-master tool with collection as godown'),
+        toDates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).min(1).describe('list of as on dates in YYYY-MM-DD format'),
+        stockGroup: z.string().optional().describe('optional stock group name to restrict items to that group and all its sub-groups, validate it using list-master tool with collection as stockgroup. skip this for all items')
+      },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: false
+      }
+    },
+    async (args) => {
+      const fail = (text: string) => ({ isError: true, content: [{ type: 'text' as const, text }] });
+
+      const dates = [...new Set(args.toDates)].sort();
+      for (const d of dates) {
+        const parsed = new Date(`${d}T00:00:00Z`);
+        if (isNaN(parsed.getTime()) || parsed.toISOString().substring(0, 10) != d)
+          return fail(`Invalid date ${d}`);
+      }
+
+      // Tally gives blank stock (not an error) for a godown or group that does not exist, which would look like
+      // zero stock, so match the names against the masters first and use the exact spelling found in Tally
+      const matchMaster = async (collection: string, label: string, names: string[]): Promise<{ names: string[], error?: string }> => {
+        let masterParams = new Map([['collection', collection]]);
+        if (args.targetCompany)
+          masterParams.set('targetCompany', args.targetCompany);
+        const resp = await handlePull('list-master', masterParams);
+        if (resp.error)
+          return { names: [], error: resp.error };
+        const masters: string[] = (resp.data || []).map((r: any) => String(r.name));
+        let matched: string[] = [];
+        for (const n of names) {
+          const match = masters.find(x => x.trim().toLowerCase() == n.trim().toLowerCase());
+          if (!match) {
+            const shown = masters.slice(0, 100).join(', ') + (masters.length > 100 ? `, and ${masters.length - 100} more` : '');
+            return { names: [], error: `${label} "${n}" not found in Tally. Available: ${shown || 'none'}` };
+          }
+          if (!matched.includes(match))
+            matched.push(match);
+        }
+        return { names: matched };
+      };
+
+      const godowns = await matchMaster('godown', 'Godown', args.godownNames);
+      if (godowns.error)
+        return fail(godowns.error);
+
+      let stockGroup = '';
+      if (args.stockGroup && args.stockGroup.trim()) {
+        const groups = await matchMaster('stockgroup', 'Stock group', [args.stockGroup]);
+        if (groups.error)
+          return fail(groups.error);
+        stockGroup = groups.names[0];
+      }
+
+      if (godowns.names.length * dates.length > 60)
+        return fail('Too many godown and date combinations (maximum 60). Split the request into smaller ones');
+
+      // one request at a time, since Tally serves requests one by one. any failure fails the whole call,
+      // so that a partly filled table is never mistaken for complete data
+      let rows: any[] = [];
+      for (const godownName of godowns.names) {
+        for (const toDate of dates) {
+          // start of the financial year of toDate, so that the period stays valid for dates of earlier years
+          const year = parseInt(toDate.substring(0, 4)) - (toDate.substring(5, 7) < '04' ? 1 : 0);
+          let inputParams = new Map([['godownName', godownName], ['stockGroup', stockGroup], ['fromDate', `${year}-04-01`], ['toDate', toDate]]);
+          if (args.targetCompany)
+            inputParams.set('targetCompany', args.targetCompany);
+          const resp = await handlePull('godown-stock', inputParams);
+          if (resp.error)
+            return fail(`${godownName} as on ${toDate}: ${resp.error}`);
+          // Tally reports back the date it used. stop if it is not the date asked for
+          for (const row of resp.data) {
+            const used = row.as_on_date instanceof Date ? utility.Date.format(row.as_on_date, 'yyyy-MM-dd') : 'unknown date';
+            if (used != toDate)
+              return fail(`Tally returned stock as on ${used} instead of ${toDate}`);
+            rows.push(row);
+          }
+        }
+      }
+
+      const tableId = await cacheTable('godown-stock', rows);
+      return {
+        content: [{ type: 'text', text: JSON.stringify({ tableID: tableId }) }]
+      };
     }
   );
 

@@ -274,6 +274,29 @@ Tabular output with columns as below
 |narration|Narration or Remarks of voucher|
 |tracking_number|Tracking number to reconcile pending quantity received by ignoring excess / missing quantity in actual purchase (against receipt note) and sales (against delivery note)|
 
+### godown-stock
+Returns closing stock of each stock item for the specified godowns (locations), as on one or more dates such as month ends
+
+**Input**
+|Argument|Description|
+|--|--|
+|targetCompany (optional)|Company name of the target company in Tally. Skipping this defaults to Active company|
+|godownNames|List of godown names|
+|toDates|List of dates as on which to check stock (maximum 60 godown and date combinations)|
+|stockGroup (optional)|Stock group to restrict items to, including its sub-groups. Skipping this returns all items|
+
+**Output**
+Tabular output with columns as below
+
+|Column|Description|
+|--|--|
+|godown|Godown name|
+|as_on_date|Date of the closing stock|
+|name|Stock item name|
+|parent|Stock group of the item|
+|closing_quantity|Closing quantity (negative = negative stock)|
+|closing_value|Closing value|
+
 ### bills-outstanding
 Extracts bill-wise outstanding Receivables / Payables report
 

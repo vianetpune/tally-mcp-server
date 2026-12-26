@@ -106,7 +106,7 @@ Requests for any other company are refused before they reach Tally, the company 
 | Role | `ALLOWED_TOOLS` |
 |---|---|
 | Collections / sales follow-up | `list-master,bills-outstanding,ledger-account` |
-| Stock and dispatch | `list-master,stock-summary,stock-item-balance,stock-item-account` |
+| Stock and dispatch | `list-master,stock-summary,stock-item-balance,stock-item-account,godown-stock` |
 | Accounts (full) | leave empty |
 
 **Make the limit stick.** These limits live in a file. Anyone who can edit that file, or who can reach Tally's port 9000 with their own tools, can get around them. So:

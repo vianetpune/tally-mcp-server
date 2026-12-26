@@ -1,5 +1,13 @@
 # Release History
 
+### Vianet changes [26-Dec-2026]
+
+Added:
+* Tool **godown-stock** to pull closing stock (quantity and value) item wise for one or more godowns, as on one or more dates (e.g. month ends), optionally for one stock group and its sub-groups. An unknown godown or stock group gives an error with the available names, instead of looking like zero stock
+
+Fixed:
+* Dates in cached tables (voucher date, bill date) were stored one day early when the server runs in a timezone ahead of UTC, such as India. A voucher of 1-Apr was showing as 31-Mar in *query-database* results. Amounts, balances and overdue days were not affected
+
 ### Vianet changes [29-Oct-2026]
 
 Added:

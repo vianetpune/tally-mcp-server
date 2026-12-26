@@ -24,6 +24,7 @@ Tool names may carry a prefix depending on how the server is connected (for exam
 | `stock-summary` | `fromDate`, `toDate` | tableID: name, parent, opening/inward/outward/closing quantity and value |
 | `stock-item-balance` | `itemName`, `toDate` | One number |
 | `stock-item-account` | `itemName`, `fromDate`, `toDate` | tableID: item movements with quantity, amount, narration |
+| `godown-stock` | `godownNames` (list), `toDates` (list), `stockGroup`? | tableID: godown, as_on_date, name, parent, closing_quantity, closing_value |
 | `query-database` | `sql` | Runs DuckDB SQL over the cached tables |
 
 Dates are always `YYYY-MM-DD`. All tools except `query-database` accept an optional `targetCompany`.
@@ -93,6 +94,8 @@ Same as workflow 3 with `nature: payable`. Highlight bills due in the next 7 day
 1. `stock-summary` for the period.
 2. Flag negative closing quantities (sales billed without stock inward, or a godown transfer missing), items with closing stock but no outward movement in the period (slow-moving), and items with a closing value but zero quantity, or the reverse.
 3. Compare total closing stock value with the stock figure on the balance sheet for the same date and report any gap.
+
+For stock by godown (location), use `godown-stock`: get exact names from `list-master` (`godown`, `stockgroup`), then pass all the godowns and month-end dates in one call. `stockGroup` includes sub-groups; if a brand's items are not under one group, leave it out and filter `name` or `parent` with SQL. Show quantity and value per godown and date, and flag negatives. The first time in a session, check one date: total `closing_quantity` over **all** godowns should equal `stock-summary` for the same items and date. If it doesn't, say so and give the gap rather than presenting the figures as final. Never split a company total between godowns by estimate.
 
 ### 7. Ledger or party deep-dive
 

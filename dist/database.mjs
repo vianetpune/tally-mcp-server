@@ -60,8 +60,9 @@ export function cacheTable(reportName, data) {
                     }
                     else if (col.datatype === 'date') {
                         if (typeof value === 'object' && value instanceof Date) {
-                            // calculate days since epoch from value
-                            const daysSinceEpoch = Math.floor(value.getTime() / (1000 * 60 * 60 * 24));
+                            // calculate days since epoch from the calendar date. dates are parsed as local midnight, so using
+                            // getTime() directly stored the previous day in timezones ahead of UTC (e.g. India)
+                            const daysSinceEpoch = Math.round(Date.UTC(value.getFullYear(), value.getMonth(), value.getDate()) / (1000 * 60 * 60 * 24));
                             const _value = new duckdb.DuckDBDateValue(daysSinceEpoch);
                             dbAppender.appendDate(_value);
                         }

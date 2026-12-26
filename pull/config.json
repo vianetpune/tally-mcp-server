@@ -486,6 +486,66 @@
                     }
                 ]
             }
+        },
+        {
+            "name": "godown-stock",
+            "input": [
+                {
+                    "name": "godownName",
+                    "datatype": "string",
+                    "validation_regex": "^[^\"{}$]+$",
+                    "validation_message": "Godown name cannot contain any of these characters: \" { } $"
+                },
+                {
+                    "name": "stockGroup",
+                    "datatype": "string",
+                    "validation_regex": "^[^\"{}$]*$",
+                    "validation_message": "Stock group name cannot contain any of these characters: \" { } $"
+                },
+                {
+                    "name": "fromDate",
+                    "datatype": "date"
+                },
+                {
+                    "name": "toDate",
+                    "datatype": "date"
+                }
+            ],
+            "output": {
+                "datatype": "array",
+                "fields": [
+                    {
+                        "name": "godown",
+                        "datatype": "string",
+                        "identifier": "F01"
+                    },
+                    {
+                        "name": "as_on_date",
+                        "datatype": "date",
+                        "identifier": "F02"
+                    },
+                    {
+                        "name": "name",
+                        "datatype": "string",
+                        "identifier": "F03"
+                    },
+                    {
+                        "name": "parent",
+                        "datatype": "string",
+                        "identifier": "F04"
+                    },
+                    {
+                        "name": "closing_quantity",
+                        "datatype": "number",
+                        "identifier": "F05"
+                    },
+                    {
+                        "name": "closing_value",
+                        "datatype": "number",
+                        "identifier": "F06"
+                    }
+                ]
+            }
         }
     ]
 }
